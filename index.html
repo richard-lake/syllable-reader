@@ -532,7 +532,7 @@ const tiers = {
 };
 const dictionary = new Map(Object.values(tiers).flat().map(([word, parts, stress, ipa, speech]) =>
   [word, {parts, stress, ipa, speech}]));
-const accuracy = '约 72% 与词典一致';
+const accuracy = '约 72% 与 CMUdict 发音推算的切分一致';
 
 const onsetPattern = /^(?:[bcdfghjklmnpqrstvwxyz]|bl|br|ch|cl|cr|dr|dw|fl|fr|gl|gr|kl|kr|ph|pl|pr|qu|sc|scr|sh|shr|sk|sl|sm|sn|sp|spl|spr|st|str|sw|th|thr|tr|tw|wh|wr)$/;
 const fixedSuffix = /(?:tion|sion|cian|ture|[bcdfgkpt]le|ing|ed)$/;
@@ -759,18 +759,29 @@ byId('next').addEventListener('click', draw);
 
 const noVoice = '本机没有可用的离线英文语音，请联网或在系统设置里下载';
 const slowRate = .65;
+const cancelDelay = 120;
+const syllableTimeout = 3000;
 let playback;
+let speakAfter = 0;
 function highlight(run, index) {
   run.keys.forEach((key, i) => key.classList.toggle('speaking', i === index));
+}
+function cancelUtterance(run) {
+  if (!run.utterance) return;
+  // Invalidate callbacks before cancel(), which can dispatch an error.
+  run.utterance = undefined;
+  window.speechSynthesis.cancel();
+  speakAfter = performance.now() + cancelDelay;
 }
 function finishSpeech(run, cancel = false) {
   if (playback !== run) return;
   playback = undefined;
   clearTimeout(run.watchdog);
+  clearTimeout(run.syllableEnd);
   clearTimeout(run.next);
   clearTimeout(run.estimate);
   highlight(run, -1);
-  if (cancel) window.speechSynthesis?.cancel();
+  if (cancel) cancelUtterance(run);
 }
 function stopSpeech() {
   if (playback) finishSpeech(playback, true);
@@ -784,7 +795,20 @@ function speechError(run) {
 function preferredVoice(voices) {
   return voices.find(voice => /^en-US$/i.test(voice.lang)) ?? voices[0];
 }
-function speak(run, text, rate, onStart, onEnd) {
+function speak(run, text, rate, onStart, onEnd, endTimeout) {
+  const watchdog = setTimeout(() => {
+    if (run.watchdog === watchdog) speechError(run);
+  }, 1500);
+  run.watchdog = watchdog;
+  const delay = speakAfter - performance.now();
+  if (delay > 0) {
+    run.next = setTimeout(() => submitUtterance(run, text, rate, onStart, onEnd, endTimeout), delay);
+  } else {
+    submitUtterance(run, text, rate, onStart, onEnd, endTimeout);
+  }
+}
+function submitUtterance(run, text, rate, onStart, onEnd, endTimeout) {
+  if (playback !== run) return;
   const synth = window.speechSynthesis;
   if (!synth || !window.SpeechSynthesisUtterance) {
     speechError(run);
@@ -794,7 +818,6 @@ function speak(run, text, rate, onStart, onEnd) {
   const english = voices.filter(voice => /^en(?:-|$)/i.test(voice.lang));
   const local = preferredVoice(english.filter(voice => voice.localService));
   const voice = local ?? (navigator.onLine ? preferredVoice(english) : undefined);
-  run.watchdog = setTimeout(() => speechError(run), 1500);
   // Some engines expose their default voice before getVoices() is populated.
   if (!navigator.onLine && voices.length && !voice) return;
   const utterance = new SpeechSynthesisUtterance(text);
@@ -803,20 +826,36 @@ function speak(run, text, rate, onStart, onEnd) {
   utterance.rate = rate;
   if (voice) utterance.voice = voice;
   let started = false;
+  const current = () => playback === run && run.utterance === utterance;
+  const complete = (cancel = false) => {
+    if (!current()) return;
+    clearTimeout(run.watchdog);
+    clearTimeout(run.syllableEnd);
+    if (cancel) cancelUtterance(run);
+    else run.utterance = undefined;
+    onEnd();
+  };
   utterance.onstart = () => {
-    if (playback !== run || run.utterance !== utterance) return;
+    if (!current() || started) return;
     started = true;
     clearTimeout(run.watchdog);
+    run.watchdog = undefined;
     onStart?.();
+    if (endTimeout) run.syllableEnd = setTimeout(() => complete(true), endTimeout);
   };
   utterance.onend = () => {
-    if (playback === run && run.utterance === utterance && started) onEnd();
+    if (started) complete();
   };
   utterance.onerror = () => {
-    if (run.utterance === utterance) speechError(run);
+    if (!current()) return;
+    if (started) complete();
+    else {
+      run.utterance = undefined;
+      speechError(run);
+    }
   };
   try { synth.speak(utterance); }
-  catch { speechError(run); }
+  catch { utterance.onerror(); }
 }
 function pronounce(word, entry, keys, status, kind, index) {
   stopSpeech();
@@ -826,13 +865,13 @@ function pronounce(word, entry, keys, status, kind, index) {
   status.textContent = '';
   const end = () => finishSpeech(run);
   if (entry.speech && kind === 'part') {
-    speak(run, entry.speech[index], 1, () => highlight(run, index), end);
+    speak(run, entry.speech[index], 1, () => highlight(run, index), end, syllableTimeout);
   } else if (entry.speech && kind === 'sequence') {
     const next = i => speak(run, entry.speech[i], 1, () => highlight(run, i), () => {
       highlight(run, -1);
       if (i + 1 === entry.speech.length) end();
       else run.next = setTimeout(() => next(i + 1), 150);
-    });
+    }, syllableTimeout);
     next(0);
   } else {
     if (kind === 'sequence' || kind === 'part') status.textContent = '生词只读整词';

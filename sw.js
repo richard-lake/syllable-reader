@@ -1,7 +1,9 @@
 'use strict';
 const prefix = 'syllable-reader-static-';
-const cacheName = prefix + 'v1';
+// Bump the cache version with each release that changes a cached file.
+const cacheName = prefix + 'v2';
 const scope = self.registration.scope;
+const scopeWithoutSlash = scope.replace(/\/$/, '');
 const assets = ['index.html', 'manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']
   .map(file => new URL(file, scope).href);
 
@@ -24,7 +26,7 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   const target = url.origin + url.pathname;
-  const key = target === scope ? assets[0] : target;
+  const key = target === scope || target === scopeWithoutSlash ? assets[0] : target;
   if (!assets.includes(key)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
