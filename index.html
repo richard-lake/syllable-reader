@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f3f5f0">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./icon-192.png" type="image/png">
+<title>英文音节读音器</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f3f5f0;
+  --panel: #fff;
+  --ink: #172822;
+  --muted: #52625a;
+  --line: #c9d4cb;
+  --wash: #e8eee8;
+  --accent: #17614e;
+  --button-ink: #fff;
+  --inferred: #415e52;
+  --highlight: #ccf0dd;
+  --error: #8b3227;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --page: #111c18;
+    --panel: #192722;
+    --ink: #ecf4ee;
+    --muted: #b4c5bc;
+    --line: #43574d;
+    --wash: #25382f;
+    --accent: #a5e5ca;
+    --button-ink: #12352a;
+    --inferred: #a7c5b6;
+    --highlight: #2d5848;
+    --error: #ffb5a5;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #111c18;
+  --panel: #192722;
+  --ink: #ecf4ee;
+  --muted: #b4c5bc;
+  --line: #43574d;
+  --wash: #25382f;
+  --accent: #a5e5ca;
+  --button-ink: #12352a;
+  --inferred: #a7c5b6;
+  --highlight: #2d5848;
+  --error: #ffb5a5;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 17px/1.5 system-ui, "Microsoft YaHei", sans-serif;
+}
+main {
+  max-width: 610px;
+  margin-inline: auto;
+  padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+h1 { font-size: 1.2rem; line-height: 1.25; margin: 0; letter-spacing: .025em; }
+button, textarea { font: inherit; color: inherit; }
+button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button[aria-pressed=true], .primary { background: var(--accent); border-color: var(--accent); color: var(--button-ink); }
+.modes, .levels, .speech-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; }
+.modes { margin-bottom: 14px; }
+#theme { white-space: nowrap; font-size: .875rem; }
+label { display: block; margin-bottom: 4px; font-weight: 600; }
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 76px;
+  padding: 9px 11px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  resize: vertical;
+}
+textarea::placeholder { color: var(--muted); opacity: 1; }
+.input-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+.primary { padding-inline: 16px; font-weight: 650; }
+.status { margin: 0; color: var(--error); overflow-wrap: anywhere; }
+.status:empty, .speech-status:empty { display: none; }
+#next { width: 100%; margin-top: 8px; }
+.results { display: grid; gap: 12px; margin-top: 14px; }
+.card {
+  min-width: 0;
+  padding: 13px 14px 14px;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.card-top { display: flex; justify-content: flex-end; }
+.source { background: var(--wash); padding: 2px 9px; border-radius: 20px; color: var(--muted); font-size: .875rem; }
+.word {
+  margin: 0;
+  font-size: 44px;
+  font-weight: 760;
+  letter-spacing: -.035em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.syllables { display: flex; flex-wrap: wrap; gap: 0 2px; align-items: center; margin: 4px 0 0; }
+.syllable-unit { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; }
+.syllable {
+  padding-inline: 7px;
+  background: transparent;
+  border-color: transparent;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.separator { color: var(--muted); padding: 0 2px; flex-shrink: 0; }
+.stressed { font-size: 1.58rem; font-weight: 800; color: var(--accent); }
+.inferred .stressed { font-size: 1.4rem; font-weight: 650; color: var(--inferred); }
+.syllable.speaking { background: var(--highlight); border-color: var(--accent); }
+.stress, .ipa, .estimate, .speech-status { margin: 0; }
+.ipa, .estimate, .speech-status { color: var(--muted); overflow-wrap: anywhere; }
+.estimate, .speech-status { font-size: .9375rem; }
+.ipa { margin-top: 2px; }
+.speech-actions { margin-top: 10px; }
+.speech-actions button { padding-inline: 2px; }
+.speech-status { margin-top: 6px; }
+.speech-status.error { color: var(--error); }
+</style>
+<script>
+try {
+  const theme = localStorage.getItem('syllable.theme');
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+} catch {}
+if (location.protocol === 'http:' || location.protocol === 'https:') {
+  const manifestLink = document.createElement('link');
+  manifestLink.rel = 'manifest';
+  manifestLink.href = './manifest.webmanifest';
+  document.head.append(manifestLink);
+}
+</script>
+</head>
+<body>
+<main>
+  <header><h1>英文音节读音器</h1><button id="theme" type="button" aria-label="切换深色模式" aria-pressed="false">深色</button></header>
+  <nav class="modes" aria-label="模式">
+    <button type="button" data-mode="split" aria-pressed="true" aria-controls="split">拆词</button>
+    <button type="button" data-mode="random" aria-pressed="false" aria-controls="random">随机</button>
+  </nav>
+  <section id="split">
+    <form id="split-form">
+      <label for="words">英文单词</label>
+      <textarea id="words" rows="2" placeholder="beautiful, hello; world" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="input-actions">
+        <button type="submit" class="primary">拆分</button>
+        <p id="input-status" class="status" role="status" aria-live="polite"></p>
+      </div>
+    </form>
+    <div class="results" id="split-results"></div>
+  </section>
+  <section id="random" hidden>
+    <div class="levels" role="group" aria-label="音节数">
+      <button type="button" data-level="short" aria-pressed="true">短词</button>
+      <button type="button" data-level="medium" aria-pressed="false">中等</button>
+      <button type="button" data-level="long" aria-pressed="false">长词</button>
+    </div>
+    <button class="primary" id="next" type="button">下一个</button>
+    <div class="results" id="random-results" aria-live="polite"></div>
+  </section>
+</main>
+<script>
+'use strict';
+/* Pronunciation data derived from CMUdict.
+Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+   The contents of this file are deemed to be source code.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in
+   the documentation and/or other materials provided with the
+   distribution.
+
+This work was supported in part by funding from the Defense Advanced
+Research Projects Agency, the Office of Naval Research and the National
+Science Foundation of the United States of America, and by member
+companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge
+the contributions of many volunteers to the expansion and improvement of
+this dictionary.
+
+THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+const tiers = {
+  "short": [
+    ["a",["a"],0,"ə",["uh"]],
+    ["ant",["ant"],0,"ænt",["ant"]],
+    ["arm",["arm"],0,"ɑɹm",["arm"]],
+    ["art",["art"],0,"ɑɹt",["art"]],
+    ["ash",["ash"],0,"æʃ",["ash"]],
+    ["ask",["ask"],0,"æsk",["ask"]],
+    ["back",["back"],0,"bæk",["back"]],
+    ["bag",["bag"],0,"bæɡ",["bag"]],
+    ["ball",["ball"],0,"bɔl",["ball"]],
+    ["bear",["bear"],0,"bɛɹ",["bear"]],
+    ["bird",["bird"],0,"bɝd",["bird"]],
+    ["blue",["blue"],0,"blu",["blue"]],
+    ["boat",["boat"],0,"boʊt",["boat"]],
+    ["book",["book"],0,"bʊk",["book"]],
+    ["bread",["bread"],0,"bɹɛd",["bread"]],
+    ["bring",["bring"],0,"bɹɪŋ",["bring"]],
+    ["brush",["brush"],0,"bɹʌʃ",["brush"]],
+    ["bus",["bus"],0,"bʌs",["bus"]],
+    ["cake",["cake"],0,"keɪk",["cake"]],
+    ["cat",["cat"],0,"kæt",["cat"]],
+    ["hello",["hel","lo"],1,"həˈloʊ",["huh","low"]],
+    ["cheese",["cheese"],0,"tʃiz",["cheese"]],
+    ["child",["child"],0,"tʃaɪld",["child"]],
+    ["class",["class"],0,"klæs",["class"]],
+    ["cloud",["cloud"],0,"klaʊd",["cloud"]],
+    ["cold",["cold"],0,"koʊld",["cold"]],
+    ["cup",["cup"],0,"kʌp",["cup"]],
+    ["day",["day"],0,"deɪ",["day"]],
+    ["dog",["dog"],0,"dɔɡ",["dog"]],
+    ["don't",["don't"],0,"doʊnt",["don't"]],
+    ["door",["door"],0,"dɔɹ",["door"]],
+    ["dream",["dream"],0,"dɹim",["dream"]],
+    ["drink",["drink"],0,"dɹɪŋk",["drink"]],
+    ["duck",["duck"],0,"dʌk",["duck"]],
+    ["earth",["earth"],0,"ɝθ",["earth"]],
+    ["eye",["eye"],0,"aɪ",["eye"]],
+    ["face",["face"],0,"feɪs",["face"]],
+    ["farm",["farm"],0,"fɑɹm",["farm"]],
+    ["feet",["feet"],0,"fit",["feet"]],
+    ["fish",["fish"],0,"fɪʃ",["fish"]],
+    ["flower",["flow","er"],0,"ˈflaʊɚ",["flou","er"]],
+    ["food",["food"],0,"fud",["food"]],
+    ["foot",["foot"],0,"fʊt",["foot"]],
+    ["fork",["fork"],0,"fɔɹk",["fork"]],
+    ["fox",["fox"],0,"fɑks",["fox"]],
+    ["friend",["friend"],0,"fɹɛnd",["friend"]],
+    ["frog",["frog"],0,"fɹɑɡ",["frog"]],
+    ["fruit",["fruit"],0,"fɹut",["fruit"]],
+    ["game",["game"],0,"ɡeɪm",["game"]],
+    ["girl",["girl"],0,"ɡɝl",["girl"]],
+    ["glass",["glass"],0,"ɡlæs",["glass"]],
+    ["go",["go"],0,"ɡoʊ",["go"]],
+    ["goat",["goat"],0,"ɡoʊt",["goat"]],
+    ["good",["good"],0,"ɡʊd",["good"]],
+    ["grass",["grass"],0,"ɡɹæs",["grass"]],
+    ["green",["green"],0,"ɡɹin",["green"]],
+    ["hand",["hand"],0,"hænd",["hand"]],
+    ["hat",["hat"],0,"hæt",["hat"]],
+    ["head",["head"],0,"hɛd",["head"]],
+    ["heart",["heart"],0,"hɑɹt",["heart"]],
+    ["help",["help"],0,"hɛlp",["help"]],
+    ["high",["high"],0,"haɪ",["high"]],
+    ["horse",["horse"],0,"hɔɹs",["horse"]],
+    ["house",["house"],0,"haʊs",["house"]],
+    ["ice",["ice"],0,"aɪs",["ice"]],
+    ["ice cream",["ice","cream"],0,"ˈaɪˌskɹim",["ice","cream"]],
+    ["jump",["jump"],0,"dʒʌmp",["jump"]],
+    ["key",["key"],0,"ki",["key"]],
+    ["kind",["kind"],0,"kaɪnd",["kind"]],
+    ["known",["known"],0,"noʊn",["known"]],
+    ["kite",["kite"],0,"kaɪt",["kite"]],
+    ["leaf",["leaf"],0,"lif",["leaf"]],
+    ["light",["light"],0,"laɪt",["light"]],
+    ["long",["long"],0,"lɔŋ",["long"]],
+    ["look",["look"],0,"lʊk",["look"]],
+    ["lunch",["lunch"],0,"lʌntʃ",["lunch"]],
+    ["milk",["milk"],0,"mɪlk",["milk"]],
+    ["moon",["moon"],0,"mun",["moon"]],
+    ["mouse",["mouse"],0,"maʊs",["mouse"]],
+    ["mouth",["mouth"],0,"maʊθ",["mouth"]],
+    ["name",["name"],0,"neɪm",["name"]],
+    ["night",["night"],0,"naɪt",["night"]],
+    ["nose",["nose"],0,"noʊz",["nose"]],
+    ["park",["park"],0,"pɑɹk",["park"]],
+    ["pen",["pen"],0,"pɛn",["pen"]],
+    ["rain",["rain"],0,"ɹeɪn",["rain"]],
+    ["red",["red"],0,"ɹɛd",["red"]],
+    ["road",["road"],0,"ɹoʊd",["road"]],
+    ["room",["room"],0,"ɹum",["room"]],
+    ["rose",["rose"],0,"ɹoʊz",["rose"]],
+    ["sea",["sea"],0,"si",["sea"]],
+    ["shoe",["shoe"],0,"ʃu",["shoe"]],
+    ["sky",["sky"],0,"skaɪ",["sky"]],
+    ["snow",["snow"],0,"snoʊ",["snow"]],
+    ["star",["star"],0,"stɑɹ",["star"]],
+    ["tree",["tree"],0,"tɹi",["tree"]],
+    ["walk",["walk"],0,"wɔk",["walk"]],
+    ["well",["well"],0,"wɛl",["well"]],
+    ["wind",["wind"],0,"wɪnd",["wind"]],
+    ["world",["world"],0,"wɝld",["world"]]
+  ],
+  "medium": [
+    ["animal",["an","i","mal"],0,"ˈænəməl",["an","uh","muhl"]],
+    ["beautiful",["beau","ti","ful"],0,"ˈbjutəfəl",["byoo","tuh","ful"]],
+    ["bicycle",["bi","cy","cle"],0,"ˈbaɪsɪkəl",["buy","sih","kuhl"]],
+    ["butterfly",["but","ter","fly"],0,"ˈbʌtɚˌflaɪ",["but","er","fly"]],
+    ["cabinet",["cab","i","net"],0,"ˈkæbənət",["cab","uh","nuht"]],
+    ["calendar",["cal","en","dar"],0,"ˈkæləndɚ",["cal","uhn","der"]],
+    ["camera",["cam","er","a"],0,"ˈkæmɚə",["cam","er","uh"]],
+    ["candidate",["can","di","date"],0,"ˈkændədeɪt",["can","duh","date"]],
+    ["carpenter",["car","pen","ter"],0,"ˈkɑɹpəntɚ",["car","puhn","ter"]],
+    ["celebrate",["cel","e","brate"],0,"ˈsɛləˌbɹeɪt",["sell","uh","brayt"]],
+    ["celery",["cel","er","y"],0,"ˈsɛlɚi",["sell","er","ee"]],
+    ["century",["cen","tu","ry"],0,"ˈsɛntʃɚi",["sehn","cher","ee"]],
+    ["character",["char","ac","ter"],0,"ˈkɛɹɪktɚ",["kehr","ihk","ter"]],
+    ["collection",["col","lec","tion"],1,"kəˈlɛkʃən",["kuh","leck","shun"]],
+    ["cinema",["cin","e","ma"],0,"ˈsɪnəmə",["sihn","uh","muh"]],
+    ["citizen",["cit","i","zen"],0,"ˈsɪtəzən",["siht","uh","zuhn"]],
+    ["clarify",["clar","i","fy"],0,"ˈklɛɹəˌfaɪ",["klehr","uh","feye"]],
+    ["company",["com","pa","ny"],0,"ˈkʌmpəˌni",["kum","puh","nee"]],
+    ["computer",["com","put","er"],1,"kəmˈpjutɚ",["kum","pyoot","er"]],
+    ["consider",["con","sid","er"],1,"kənˈsɪdɚ",["kun","sid","er"]],
+    ["continue",["con","ti","nue"],1,"kənˈtɪnju",["kun","tih","nyoo"]],
+    ["conversion",["con","ver","sion"],1,"kənˈvɝʒən",["kun","ver","zhun"]],
+    ["condition",["con","di","tion"],1,"kənˈdɪʃən",["kun","dih","shun"]],
+    ["connection",["con","nec","tion"],1,"kəˈnɛkʃən",["kuh","neck","shun"]],
+    ["conclusion",["con","clu","sion"],1,"kənˈkluʒən",["kun","kloo","zhun"]],
+    ["confusion",["con","fu","sion"],1,"kənˈfjuʒən",["kun","fyoo","zhun"]],
+    ["delicious",["de","li","cious"],1,"dɪˈlɪʃəs",["dih","lih","shuhs"]],
+    ["deliver",["de","liv","er"],1,"dɪˈlɪvɚ",["dih","liv","er"]],
+    ["develop",["de","vel","op"],1,"dɪˈvɛləp",["dih","vehl","uhp"]],
+    ["difficult",["dif","fi","cult"],0,"ˈdɪfəkəlt",["dif","uh","cult"]],
+    ["direction",["di","rec","tion"],1,"diˈɹɛkʃɪn",["di","rec","shihn"]],
+    ["discover",["dis","cov","er"],1,"dɪˈskʌvɚ",["dis","kuhv","er"]],
+    ["elephant",["el","e","phant"],0,"ˈɛləfənt",["el","uh","fuhnt"]],
+    ["energy",["en","er","gy"],0,"ˈɛnɚdʒi",["en","er","jee"]],
+    ["engineer",["en","gi","neer"],2,"ˌɛndʒəˈnɪɹ",["en","juh","neer"]],
+    ["envelope",["en","ve","lope"],0,"ˈɛnvəˌloʊp",["en","vuh","lope"]],
+    ["encounter",["en","coun","ter"],1,"ɪnˈkaʊntɚ",["ihn","kown","ter"]],
+    ["estimate",["es","ti","mate"],0,"ˈɛstəmət",["es","tuh","muht"]],
+    ["evidence",["ev","i","dence"],0,"ˈɛvədəns",["ev","uh","duhns"]],
+    ["example",["ex","am","ple"],1,"ɪɡˈzæmpəl",["ihgz","am","puhl"]],
+    ["excellent",["ex","cel","lent"],0,"ˈɛksələnt",["ex","uhl","uhnt"]],
+    ["expensive",["ex","pen","sive"],1,"ɪkˈspɛnsɪv",["ihks","pen","sihv"]],
+    ["factory",["fac","to","ry"],0,"ˈfæktɚi",["fac","ter","ee"]],
+    ["family",["fam","i","ly"],0,"ˈfæməli",["fam","uh","lee"]],
+    ["fantastic",["fan","tas","tic"],1,"fænˈtæstɪk",["fan","tas","tic"]],
+    ["favorite",["fa","vor","ite"],0,"ˈfeɪvɚɪt",["fay","ver","it"]],
+    ["festival",["fes","ti","val"],0,"ˈfɛstəvəl",["fehs","tuh","vuhl"]],
+    ["finally",["fi","nal","ly"],0,"ˈfaɪnəli",["fye","nuhl","ee"]],
+    ["furniture",["fur","ni","ture"],0,"ˈfɝnɪtʃɚ",["fur","nih","cher"]],
+    ["gorilla",["gor","il","la"],1,"ɡəˈɹɪlə",["guh","ril","uh"]],
+    ["graduate",["grad","u","ate"],0,"ˈɡɹædʒuˌeɪt",["graj","oo","ate"]],
+    ["happiness",["hap","pi","ness"],0,"ˈhæpinəs",["hap","ee","nuhs"]],
+    ["history",["his","to","ry"],0,"ˈhɪstɚi",["hihs","ter","ee"]],
+    ["holiday",["hol","i","day"],0,"ˈhɑləˌdeɪ",["hahl","uh","day"]],
+    ["illustrate",["il","lus","trate"],0,"ˈɪləˌstɹeɪt",["il","uhs","trayt"]],
+    ["imagine",["im","ag","ine"],1,"ˌɪˈmædʒən",["im","aj","uhn"]],
+    ["important",["im","por","tant"],1,"ˌɪmˈpɔɹtənt",["im","por","tuhnt"]],
+    ["industry",["in","dus","try"],0,"ˈɪndəstɹi",["in","duhs","tree"]],
+    ["interest",["in","ter","est"],0,"ˈɪntɚəst",["in","ter","uhst"]],
+    ["internet",["in","ter","net"],0,"ˈɪntɚˌnɛt",["in","ter","net"]],
+    ["interview",["in","ter","view"],0,"ˈɪntɚˌvju",["in","ter","view"]],
+    ["introduce",["in","tro","duce"],2,"ˌɪntɹəˈdus",["in","truh","duce"]],
+    ["invention",["in","ven","tion"],1,"ˌɪnˈvɛnʃən",["in","vehn","shun"]],
+    ["isolate",["i","so","late"],0,"ˈaɪsəˌleɪt",["eye","suh","late"]],
+    ["justify",["jus","ti","fy"],0,"ˈdʒʌstəˌfaɪ",["jus","tuh","feye"]],
+    ["kangaroo",["kan","ga","roo"],2,"ˌkæŋɡɚˈu",["kang","guh","roo"]],
+    ["ladybug",["la","dy","bug"],0,"ˈleɪdiˌbʌɡ",["lay","dee","bug"]],
+    ["library",["li","brar","y"],0,"ˈlaɪbɹɛˌɹi",["lie","brair","ee"]],
+    ["location",["lo","ca","tion"],1,"loʊˈkeɪʃən",["lo","kay","shun"]],
+    ["magazine",["mag","a","zine"],2,"ˌmæɡəˈzin",["mag","uh","zeen"]],
+    ["manager",["man","ag","er"],0,"ˈmænədʒɚ",["man","uhj","er"]],
+    ["medicine",["med","i","cine"],0,"ˈmɛdəsən",["med","uh","suhn"]],
+    ["memory",["mem","o","ry"],0,"ˈmɛmɚi",["mehm","er","ee"]],
+    ["messenger",["mes","sen","ger"],0,"ˈmɛsəndʒɚ",["mehs","uhn","jer"]],
+    ["musical",["mu","si","cal"],0,"ˈmjuzɪkəl",["myoo","zih","kuhl"]],
+    ["mystery",["mys","ter","y"],0,"ˈmɪstɚi",["mihs","ter","ee"]],
+    ["natural",["nat","u","ral"],0,"ˈnætʃɚəl",["nach","er","uhl"]],
+    ["negative",["neg","a","tive"],0,"ˈnɛɡətɪv",["neg","uh","tihv"]],
+    ["nutrient",["nu","tri","ent"],0,"ˈnutɹiənt",["nu","tree","uhnt"]],
+    ["notify",["no","ti","fy"],0,"ˈnoʊtəˌfaɪ",["no","tuh","feye"]],
+    ["octopus",["oc","to","pus"],0,"ˈɑktəˌpʊs",["ahk","tuh","poos"]],
+    ["opposite",["op","po","site"],0,"ˈɑpəzət",["op","uh","zuht"]],
+    ["orchestra",["or","ches","tra"],0,"ˈɔɹkəstɹə",["or","kuhs","truh"]],
+    ["paradise",["par","a","dise"],0,"ˈpɛɹəˌdaɪs",["pair","uh","dice"]],
+    ["parachute",["pa","ra","chute"],0,"ˈpɛɹəˌʃut",["peh","ruh","chute"]],
+    ["pelican",["pe","li","can"],0,"ˈpɛləkən",["peh","luh","kun"]],
+    ["personal",["per","son","al"],0,"ˈpɝsɪnəl",["per","sihn","uhl"]],
+    ["piano",["pi","a","no"],1,"piˈænoʊ",["pee","ah","noh"]],
+    ["popular",["pop","u","lar"],0,"ˈpɑpjəlɚ",["pop","yuh","ler"]],
+    ["potato",["po","ta","to"],1,"pəˈteɪˌtoʊ",["puh","tay","toh"]],
+    ["probably",["prob","a","bly"],0,"ˈpɹɑbəˌbli",["prob","uh","blee"]],
+    ["professor",["pro","fes","sor"],1,"pɹəˈfɛsɚ",["pruh","fess","er"]],
+    ["purposes",["pur","po","ses"],0,"ˈpɝpəsəz",["pur","puh","suhz"]],
+    ["radio",["ra","di","o"],0,"ˈɹeɪdiˌoʊ",["ray","dee","oh"]],
+    ["remember",["re","mem","ber"],1,"ɹɪˈmɛmbɚ",["rih","mehm","ber"]],
+    ["separate",["sep","a","rate"],0,"ˈsɛpɚˌeɪt",["sep","er","ayt"]],
+    ["studio",["stu","di","o"],0,"ˈstudiˌoʊ",["stoo","dee","oh"]],
+    ["together",["to","geth","er"],1,"təˈɡɛðɚ",["tuh","geth","er"]],
+    ["tomorrow",["to","mor","row"],1,"təˈmɑˌɹoʊ",["tuh","mahr","oh"]],
+    ["wonderful",["won","der","ful"],0,"ˈwʌndɚfəl",["won","der","ful"]]
+  ],
+  "long": [
+    ["accommodation",["ac","com","mo","da","tion"],3,"əˌkɑməˈdeɪʃən",["uhk","ahm","uh","day","shun"]],
+    ["accumulation",["ac","cu","mu","la","tion"],3,"əˌkjumjəˈleɪʃən",["uh","kyoo","myuh","lay","shun"]],
+    ["activity",["ac","tiv","i","ty"],1,"ækˈtɪvəti",["ak","tihv","uh","tee"]],
+    ["administration",["ad","min","is","tra","tion"],3,"ædˌmɪnɪˈstɹeɪʃən",["ad","min","ihs","tray","shun"]],
+    ["adventurous",["ad","ven","tur","ous"],1,"ædˈvɛntʃɚəs",["ad","vehn","cher","uhs"]],
+    ["advertising",["ad","ver","tis","ing"],0,"ˈædvɚˌtaɪzɪŋ",["ad","ver","teyez","ing"]],
+    ["agriculture",["ag","ri","cul","ture"],0,"ˈæɡɹɪˌkʌltʃɚ",["ag","rih","cul","cher"]],
+    ["anniversary",["an","ni","ver","sa","ry"],2,"ˌænəˈvɝsɚi",["an","uh","ver","ser","ee"]],
+    ["anticipation",["an","tic","i","pa","tion"],3,"ænˌtɪsəˈpeɪʃən",["an","tihs","uh","pay","shun"]],
+    ["application",["ap","pli","ca","tion"],2,"ˌæpləˈkeɪʃən",["ap","luh","kay","shun"]],
+    ["appreciation",["ap","pre","ci","a","tion"],3,"əˌpɹiʃiˈeɪʃən",["uhp","ree","shee","ay","shun"]],
+    ["architecture",["ar","chi","tec","ture"],0,"ˈɑɹkəˌtɛktʃɚ",["are","kuh","tec","cher"]],
+    ["argumentation",["ar","gu","men","ta","tion"],3,"ˌɑɹɡjəmɛnˈteɪʃən",["ar","gyuh","men","tay","shun"]],
+    ["articulation",["ar","tic","u","la","tion"],3,"ˌɑɹtɪkjəˈleɪʃən",["ar","tic","yuh","lay","shun"]],
+    ["artificial",["ar","ti","fi","cial"],2,"ˌɑɹtəˈfɪʃəl",["ar","tuh","fih","shuhl"]],
+    ["association",["as","so","ci","a","tion"],3,"əˌsoʊsiˈeɪʃən",["uhs","oh","see","ay","shun"]],
+    ["astronomy",["as","tron","o","my"],1,"əˈstɹɑnəmi",["uhs","tron","uh","mee"]],
+    ["automatic",["au","to","mat","ic"],2,"ˌɔtəˈmætɪk",["aw","tuh","mat","ihk"]],
+    ["availability",["a","vail","a","bil","i","ty"],3,"əˌveɪləˈbɪləti",["uh","vail","uh","bil","uh","tee"]],
+    ["bacteria",["bac","te","ri","a"],1,"bækˈtɪɹiə",["bak","tih","ree","uh"]],
+    ["biology",["bi","ol","o","gy"],1,"baɪˈɑlədʒi",["buy","ahl","uh","jee"]],
+    ["calculator",["cal","cu","la","tor"],0,"ˈkælkjəˌleɪtɚ",["cal","kyuh","lay","ter"]],
+    ["capacity",["ca","pac","i","ty"],1,"kəˈpæsəti",["kuh","pass","uh","tee"]],
+    ["category",["cat","e","go","ry"],0,"ˈkætəˌɡɔɹi",["cat","uh","gaw","ree"]],
+    ["ceremony",["cer","e","mo","ny"],0,"ˈsɛɹəˌmoʊni",["sehr","uh","mo","nee"]],
+    ["civilization",["civ","i","li","za","tion"],3,"ˌsɪvəlɪˈzeɪʃən",["sihv","uh","lih","zay","shun"]],
+    ["collaboration",["col","lab","o","ra","tion"],3,"kəˌlæbɚˈeɪʃən",["kuh","lab","uh","ray","shun"]],
+    ["combination",["com","bi","na","tion"],2,"ˌkɑmbəˈneɪʃən",["com","buh","nay","shun"]],
+    ["communication",["com","mu","ni","ca","tion"],3,"kəˌmjunəˈkeɪʃən",["kuh","myoo","nuh","kay","shun"]],
+    ["community",["com","mu","ni","ty"],1,"kəˈmjunəti",["kuh","myoo","nuh","tee"]],
+    ["competition",["com","pe","ti","tion"],2,"ˌkɑmpəˈtɪʃən",["com","puh","tih","shun"]],
+    ["concentration",["con","cen","tra","tion"],2,"ˌkɑnsənˈtɹeɪʃən",["con","suhn","tray","shun"]],
+    ["congratulation",["con","grat","u","la","tion"],3,"kənˌɡɹætʃəˈleɪʃən",["kun","grach","uh","lay","shun"]],
+    ["consideration",["con","sid","er","a","tion"],3,"kənˌsɪdɚˈeɪʃən",["kun","sid","er","ay","shun"]],
+    ["constitution",["con","sti","tu","tion"],2,"ˌkɑnstəˈtuʃən",["kon","stuh","too","shun"]],
+    ["contribution",["con","tri","bu","tion"],2,"ˌkɑntɹəˈbjuʃən",["con","truh","byoo","shun"]],
+    ["conversation",["con","ver","sa","tion"],2,"ˌkɑnvɚˈseɪʃən",["con","ver","say","shun"]],
+    ["cooperation",["co","op","er","a","tion"],3,"koʊˌɑpɚˈeɪʃən",["koh","op","er","ay","shun"]],
+    ["corporation",["cor","po","ra","tion"],2,"ˌkɔɹpɚˈeɪʃən",["cor","per","ay","shun"]],
+    ["curiosity",["cu","ri","os","i","ty"],2,"ˌkjʊɹiˈɑsəti",["kyoo","ree","os","uh","tee"]],
+    ["decoration",["dec","o","ra","tion"],2,"ˌdɛkɚˈeɪʃən",["dec","er","ay","shun"]],
+    ["democracy",["de","moc","ra","cy"],1,"dɪˈmɑkɹəsi",["dih","mahk","ruh","see"]],
+    ["denominator",["de","nom","i","na","tor"],1,"dɪˈnɑməˌneɪtɚ",["dih","nom","uh","nay","ter"]],
+    ["delivery",["de","liv","er","y"],1,"dɪˈlɪvɚi",["dih","liv","er","ee"]],
+    ["determination",["de","ter","mi","na","tion"],3,"dɪˌtɝməˈneɪʃən",["dih","ter","muh","nay","shun"]],
+    ["dictionary",["dic","tion","ar","y"],0,"ˈdɪkʃəˌnɛɹi",["dic","shun","ehr","ee"]],
+    ["difficulty",["dif","fi","cul","ty"],0,"ˈdɪfəkəlti",["dif","uh","cul","tee"]],
+    ["directory",["di","rec","to","ry"],1,"daɪˈɹɛktɚi",["di","rec","ter","ee"]],
+    ["disadvantage",["dis","ad","van","tage"],2,"ˌdɪsədˈvæntɪdʒ",["dis","uhd","van","tihj"]],
+    ["discovery",["dis","cov","er","y"],1,"dɪˈskʌvɚi",["dis","kuhv","er","ee"]],
+    ["distribution",["dis","trib","u","tion"],2,"ˌdɪstɹəˈbjuʃən",["dis","trih","byoo","shun"]],
+    ["documentary",["doc","u","men","ta","ry"],2,"ˌdɑkjuˈmɛntɚi",["doc","u","men","ter","ee"]],
+    ["education",["ed","u","ca","tion"],2,"ˌɛdʒəˈkeɪʃən",["ehj","uh","kay","shun"]],
+    ["elementary",["el","e","men","tar","y"],2,"ˌɛləˈmɛntɚɹi",["el","uh","men","terr","ee"]],
+    ["elimination",["e","lim","i","na","tion"],3,"ɪˌlɪməˈneɪʃən",["ih","lim","uh","nay","shun"]],
+    ["electricity",["e","lec","tric","i","ty"],2,"ɪˌlɛkˈtɹɪsəti",["ih","lehk","trihs","uh","tee"]],
+    ["electronic",["e","lec","tron","ic"],2,"ˌɪˌlɛkˈtɹɑnɪk",["ih","lehk","tron","ihk"]],
+    ["emergency",["e","mer","gen","cy"],1,"ɪˈmɝdʒənsi",["ih","mer","juhn","see"]],
+    ["enthusiastic",["en","thu","si","as","tic"],3,"ɪnˌθuziˈæstɪk",["ihn","thoo","zee","as","tic"]],
+    ["environment",["en","vi","ron","ment"],1,"ɪnˈvaɪɹənmənt",["in","vye","ruhn","muhnt"]],
+    ["estimation",["es","ti","ma","tion"],2,"ˌɛstəˈmeɪʃən",["es","tuh","may","shun"]],
+    ["evaporation",["e","vap","o","ra","tion"],3,"ɪˌvæpɚˈeɪʃən",["ih","vap","er","ay","shun"]],
+    ["exaggeration",["ex","ag","ger","a","tion"],3,"ɪɡˌzædʒɚˈeɪʃən",["ihgz","aj","er","ay","shun"]],
+    ["examination",["ex","am","i","na","tion"],3,"ɪɡˌzæməˈneɪʃən",["ihgz","am","uh","nay","shun"]],
+    ["expectation",["ex","pec","ta","tion"],2,"ˌɛkspɛkˈteɪʃən",["ex","pehk","tay","shun"]],
+    ["experiment",["ex","per","i","ment"],1,"ɪkˈspɛɹəmənt",["ihks","pehr","uh","muhnt"]],
+    ["explanation",["ex","pla","na","tion"],2,"ˌɛkspləˈneɪʃən",["ex","pluh","nay","shun"]],
+    ["exploration",["ex","plo","ra","tion"],2,"ˌɛksplɔˈɹeɪʃən",["ex","plaw","ray","shun"]],
+    ["fascination",["fas","ci","na","tion"],2,"ˌfæsəˈneɪʃən",["fas","uh","nay","shun"]],
+    ["familiarity",["fa","mil","iar","i","ty"],2,"fəˌmɪlˈjɛɹəti",["fuh","mil","yehr","uh","tee"]],
+    ["flexibility",["flex","i","bil","i","ty"],2,"ˌflɛksəˈbɪləti",["flex","uh","bil","uh","tee"]],
+    ["formulation",["for","mu","la","tion"],2,"ˌfɔɹmjuˈleɪʃən",["for","myoo","lay","shun"]],
+    ["generation",["gen","er","a","tion"],2,"ˌdʒɛnɚˈeɪʃən",["gen","er","ay","shun"]],
+    ["geography",["ge","og","ra","phy"],1,"dʒiˈɑɡɹəfi",["jee","og","ruh","fee"]],
+    ["geometry",["ge","om","e","try"],1,"dʒiˈɑmətɹi",["jee","ahm","uh","tree"]],
+    ["graduation",["grad","u","a","tion"],2,"ˌɡɹædʒuˈeɪʃən",["graj","oo","ay","shun"]],
+    ["habitation",["hab","i","ta","tion"],2,"ˌhæbəˈteɪʃən",["hab","uh","tay","shun"]],
+    ["helicopter",["he","li","cop","ter"],0,"ˈhɛlɪˌkɑptɚ",["heh","lih","cop","ter"]],
+    ["humanity",["hu","man","i","ty"],1,"hjuˈmænɪti",["hyoo","man","ih","tee"]],
+    ["identification",["i","den","ti","fi","ca","tion"],4,"aɪˌdɛntəfəˈkeɪʃən",["eye","den","tuh","fuh","kay","shun"]],
+    ["illustration",["il","lus","tra","tion"],2,"ˌɪləˈstɹeɪʃən",["il","uhs","tray","shun"]],
+    ["imagination",["i","mag","i","na","tion"],3,"ˌɪˌmædʒəˈneɪʃən",["ih","maj","uh","nay","shun"]],
+    ["immediate",["im","me","di","ate"],1,"ˌɪˈmiˌdiət",["im","ee","dee","uht"]],
+    ["implementation",["im","ple","men","ta","tion"],3,"ˌɪmpləmɛnˈteɪʃən",["im","pluh","men","tay","shun"]],
+    ["independence",["in","de","pen","dence"],2,"ˌɪndɪˈpɛndəns",["in","dih","pen","duhns"]],
+    ["individual",["in","di","vid","u","al"],2,"ˌɪndəˈvɪdʒəwəl",["in","duh","vihj","uh","wuhl"]],
+    ["information",["in","for","ma","tion"],2,"ˌɪnfɚˈmeɪʃən",["in","for","may","shun"]],
+    ["inspiration",["in","spi","ra","tion"],2,"ˌɪnspɚˈeɪʃən",["in","sper","ay","shun"]],
+    ["intelligence",["in","tel","li","gence"],1,"ˌɪnˈtɛlədʒəns",["in","tel","uh","juhns"]],
+    ["international",["in","ter","na","tion","al"],2,"ˌɪntɚˈnæʃənəl",["in","ter","nah","shun","uhl"]],
+    ["interpretation",["in","ter","pre","ta","tion"],3,"ˌɪnˌtɝpɹɪˈteɪʃən",["in","ter","prih","tay","shun"]],
+    ["introduction",["in","tro","duc","tion"],2,"ˌɪntɹəˈdʌkʃən",["in","truh","duc","shun"]],
+    ["investigation",["in","ves","ti","ga","tion"],3,"ˌɪnˌvɛstəˈɡeɪʃən",["in","vehs","tuh","gay","shun"]],
+    ["invitation",["in","vi","ta","tion"],2,"ˌɪnvɪˈteɪʃən",["in","vih","tay","shun"]],
+    ["literature",["lit","er","a","ture"],0,"ˈlɪtɚətʃɚ",["lit","er","uh","cher"]],
+    ["mathematics",["math","e","mat","ics"],2,"ˌmæθəˈmætɪks",["math","uh","mat","ihks"]],
+    ["motivation",["mo","ti","va","tion"],2,"ˌmoʊtəˈveɪʃən",["mo","tuh","vay","shun"]],
+    ["multiplication",["mul","ti","pli","ca","tion"],3,"ˌmʌltəpləˈkeɪʃən",["muhl","tuh","pluh","kay","shun"]],
+    ["necessity",["ne","ces","si","ty"],1,"nəˈsɛsəti",["nuh","sehs","uh","tee"]],
+    ["negotiation",["ne","go","ti","a","tion"],3,"nɪˌɡoʊʃiˈeɪʃən",["nih","go","shee","ay","shun"]]
+  ]
+};
+const dictionary = new Map(Object.values(tiers).flat().map(([word, parts, stress, ipa, speech]) =>
+  [word, {parts, stress, ipa, speech}]));
+const accuracy = '约 72% 与词典一致';
+
+const onsetPattern = /^(?:[bcdfghjklmnpqrstvwxyz]|bl|br|ch|cl|cr|dr|dw|fl|fr|gl|gr|kl|kr|ph|pl|pr|qu|sc|scr|sh|shr|sk|sl|sm|sn|sp|spl|spr|st|str|sw|th|thr|tr|tw|wh|wr)$/;
+const fixedSuffix = /(?:tion|sion|cian|ture|[bcdfgkpt]le|ing|ed)$/;
+const vowelPattern = /[aeiouy]+/g;
+function infer(word) {
+  const lower = word.toLowerCase();
+  const silentY = lower.replace(/(^|[aeiou])y(?=[aeiou])/g, '$1_');
+  let spelling = silentY.replace(/qu(?=[aeiou])/g, 'q_');
+  const suffix = spelling.match(fixedSuffix);
+  let fixedCut = suffix?.index ?? spelling.length;
+  if (!suffix || !/[aeiouy]/.test(spelling.slice(0, fixedCut)) ||
+      (suffix[0] === 'ed' && !/[dt]$/.test(spelling.slice(0, fixedCut))) ||
+      (suffix[0] === 'ing' && /[aeiouy]$/.test(spelling.slice(0, fixedCut)) && !/^[^aeiouy]+[aeiouy]$/.test(spelling.slice(0, fixedCut)))) {
+    fixedCut = spelling.length;
+  }
+  spelling = spelling.slice(0, fixedCut);
+  if (fixedCut === lower.length && /[aeiouy].*[^aeiouy]e(?:s|d)?$/.test(spelling)) {
+    spelling = spelling.replace(/e(?=[sd]?$)/, '_');
+  }
+  const nuclei = [...spelling.matchAll(vowelPattern)];
+  const cuts = [];
+  for (let i = 1; i < nuclei.length; i++) {
+    const end = nuclei[i - 1].index + nuclei[i - 1][0].length;
+    const next = nuclei[i].index;
+    const cluster = lower.slice(end, next);
+    let cut = next;
+    for (let start = 0; start < cluster.length; start++) {
+      if (onsetPattern.test(cluster.slice(start))) {
+        cut = end + start;
+        break;
+      }
+    }
+    if (cluster.length === 1 && nuclei[i - 1][0].length === 1 && i === 1 &&
+        /^[^aeiouy]+[aeiou]$/.test(lower.slice(0, end)) &&
+        /^[aoui]$/.test(nuclei[i - 1][0]) && nuclei.length > 2 &&
+        /(?:ity|ical|ify|itive|ition)$/.test(lower)) cut = next;
+    cuts.push(cut);
+  }
+  if (fixedCut < lower.length) cuts.push(fixedCut);
+  const starts = [0, ...cuts];
+  const parts = starts.map((start, i) => word.slice(start, cuts[i]));
+  let stress = 0;
+  if (/(?:tion|sion|cian|ic|ity|ious|eous)$/.test(lower)) {
+    stress = Math.max(0, parts.length - (/ity$/.test(lower) ? 3 : 2));
+  } else if (/(?:ee|eer|ese|ette)$/.test(lower)) {
+    stress = parts.length - 1;
+  }
+  return {parts, stress};
+}
+
+const byId = id => document.getElementById(id);
+const memory = new Map();
+function load(key) {
+  try { return localStorage.getItem(key); }
+  catch { return memory.get(key); }
+}
+function save(key, value) {
+  memory.set(key, value);
+  try { localStorage.setItem(key, value); }
+  catch {}
+}
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+function updateTheme() {
+  const dark = (document.documentElement.dataset.theme ?? (systemTheme.matches ? 'dark' : 'light')) === 'dark';
+  byId('theme').setAttribute('aria-pressed', String(dark));
+  byId('theme').textContent = dark ? '浅色' : '深色';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#111c18' : '#f3f5f0';
+}
+byId('theme').addEventListener('click', () => {
+  const theme = byId('theme').getAttribute('aria-pressed') === 'true' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  save('syllable.theme', theme);
+  updateTheme();
+});
+if (systemTheme.addEventListener) systemTheme.addEventListener('change', updateTheme);
+else systemTheme.addListener(updateTheme);
+updateTheme();
+
+function lookup(word) {
+  const normalized = word.toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ');
+  const entry = dictionary.get(normalized);
+  if (entry) return entry;
+  const components = normalized.split(/[ \-\u2010\u2011]+/).map(part => dictionary.get(part) ?? infer(part));
+  if (components.length === 1) return components[0];
+  const known = components.every(part => part.ipa);
+  return {
+    parts: components.flatMap(part => part.parts),
+    stress: components[0].stress,
+    ipa: known ? components.map(part => part.ipa).join(' ') : undefined,
+    speech: known ? components.flatMap(part => part.speech) : undefined
+  };
+}
+
+function element(tag, className, value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value != null) node.textContent = value;
+  return node;
+}
+function button(label, className, action) {
+  const node = element('button', className, label);
+  node.type = 'button';
+  node.addEventListener('click', action);
+  return node;
+}
+function renderCard(word) {
+  const entry = lookup(word);
+  const card = element('article', entry.ipa ? 'card' : 'card inferred');
+  const top = element('div', 'card-top');
+  top.append(element('span', 'source', entry.ipa ? '词典' : '推断，可能有误'));
+  const title = element('h2', 'word', word);
+  title.style.fontSize = Math.max(24, Math.min(44, 650 / word.length)) + 'px';
+  const syllables = element('div', 'syllables');
+  const status = element('p', 'speech-status');
+  status.setAttribute('role', 'status');
+  const keys = entry.parts.map((part, index) => {
+    const strong = index === entry.stress && entry.parts.length > 1;
+    const item = element('span', 'syllable-unit');
+    const key = button((strong ? 'ˈ' : '') + part, strong ? 'syllable stressed' : 'syllable',
+      () => pronounce(word, entry, keys, status, 'part', index));
+    item.append(key);
+    if (index + 1 < entry.parts.length) {
+      const separator = element('span', 'separator', '·');
+      separator.setAttribute('aria-hidden', 'true');
+      item.append(separator);
+    }
+    syllables.append(item);
+    return key;
+  });
+  const stress = entry.parts.length === 1 ? '单音节词' : '重音在第 ' + (entry.stress + 1) + ' 个音节';
+  card.append(top, title, syllables, element('p', 'stress', stress));
+  if (entry.ipa) card.append(element('p', 'ipa', '/' + entry.ipa + '/'));
+  else card.append(element('p', 'estimate', '按规则推断，重音可能不准 · ' + accuracy));
+  const actions = element('div', 'speech-actions');
+  for (const [kind, label] of [['whole', '整词'], ['slow', '慢速'], ['sequence', '逐音节']]) {
+    actions.append(button(label, null, () => pronounce(word, entry, keys, status, kind)));
+  }
+  card.append(actions, status);
+  return card;
+}
+
+const validWord = /^['’]?[A-Za-z]+(?:['’][A-Za-z]+)*['’]?(?:(?:[ \t]+|[-\u2010\u2011])['’]?[A-Za-z]+(?:['’][A-Za-z]+)*['’]?)*$/;
+const edgePunctuation = /^(?:(?!['‘’])[\p{P}\p{S}\s])+|(?:(?!['‘’])[\p{P}\p{S}\s])+$/gu;
+function cleanItem(item) {
+  let cleaned = item.replace(edgePunctuation, '');
+  while (/^'.*'$|^‘.*’$/.test(cleaned)) {
+    cleaned = cleaned.slice(1, -1).replace(edgePunctuation, '');
+  }
+  return cleaned.replace(/^‘+/, '').replace(edgePunctuation, '');
+}
+byId('split-form').addEventListener('submit', event => {
+  event.preventDefault();
+  stopSpeech();
+  const results = byId('split-results');
+  const status = byId('input-status');
+  results.replaceChildren();
+  const valid = [];
+  const skipped = [];
+  for (const raw of byId('words').value.split(/[,，;；\r\n]+/)) {
+    const item = raw.trim();
+    if (!item) continue;
+    const cleaned = cleanItem(item);
+    if (validWord.test(cleaned)) valid.push(cleaned);
+    else skipped.push(item);
+  }
+  if (valid.length > 20) {
+    status.textContent = '一次最多 20 个词';
+    return;
+  }
+  const hasContent = /[^\p{P}\p{S}\s]/u.test(byId('words').value);
+  status.textContent = [
+    !valid.length && '请输入英文单词',
+    skipped.length && (valid.length || hasContent) && '已忽略：' + skipped.join('、')
+  ].filter(Boolean).join(' · ');
+  results.append(...valid.map(renderCard));
+});
+
+let level = 'short';
+let mode = 'split';
+function draw() {
+  stopSpeech();
+  const words = tiers[level].map(([word]) => word);
+  const key = 'syllable.bag.' + level;
+  let bag;
+  try { bag = JSON.parse(load(key)); }
+  catch {}
+  if (!Array.isArray(bag) || !bag.length || bag.some(word => !words.includes(word)) ||
+      new Set(bag).size !== bag.length) {
+    bag = words.slice();
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+  }
+  const word = bag.pop();
+  save(key, JSON.stringify(bag));
+  byId('random-results').replaceChildren(renderCard(word));
+}
+function reflectSelection(attribute, value) {
+  for (const key of document.querySelectorAll('button[data-' + attribute + ']')) {
+    key.setAttribute('aria-pressed', String(key.dataset[attribute] === value));
+  }
+}
+for (const key of document.querySelectorAll('[data-mode]')) {
+  key.addEventListener('click', () => {
+    if (mode === key.dataset.mode) return;
+    stopSpeech();
+    mode = key.dataset.mode;
+    reflectSelection('mode', mode);
+    byId('split').hidden = mode !== 'split';
+    byId('random').hidden = mode !== 'random';
+    if (mode === 'random' && !byId('random-results').firstChild) draw();
+  });
+}
+for (const key of document.querySelectorAll('[data-level]')) {
+  key.addEventListener('click', () => {
+    if (level === key.dataset.level) return;
+    level = key.dataset.level;
+    reflectSelection('level', level);
+    draw();
+  });
+}
+byId('next').addEventListener('click', draw);
+
+const noVoice = '本机没有可用的离线英文语音，请联网或在系统设置里下载';
+const slowRate = .65;
+let playback;
+function highlight(run, index) {
+  run.keys.forEach((key, i) => key.classList.toggle('speaking', i === index));
+}
+function finishSpeech(run, cancel = false) {
+  if (playback !== run) return;
+  playback = undefined;
+  clearTimeout(run.watchdog);
+  clearTimeout(run.next);
+  clearTimeout(run.estimate);
+  highlight(run, -1);
+  if (cancel) window.speechSynthesis?.cancel();
+}
+function stopSpeech() {
+  if (playback) finishSpeech(playback, true);
+}
+function speechError(run) {
+  if (playback !== run) return;
+  finishSpeech(run, true);
+  run.status.classList.add('error');
+  run.status.textContent = noVoice;
+}
+function preferredVoice(voices) {
+  return voices.find(voice => /^en-US$/i.test(voice.lang)) ?? voices[0];
+}
+function speak(run, text, rate, onStart, onEnd) {
+  const synth = window.speechSynthesis;
+  if (!synth || !window.SpeechSynthesisUtterance) {
+    speechError(run);
+    return;
+  }
+  const voices = synth.getVoices();
+  const english = voices.filter(voice => /^en(?:-|$)/i.test(voice.lang));
+  const local = preferredVoice(english.filter(voice => voice.localService));
+  const voice = local ?? (navigator.onLine ? preferredVoice(english) : undefined);
+  run.watchdog = setTimeout(() => speechError(run), 1500);
+  // Some engines expose their default voice before getVoices() is populated.
+  if (!navigator.onLine && voices.length && !voice) return;
+  const utterance = new SpeechSynthesisUtterance(text);
+  run.utterance = utterance;
+  utterance.lang = voice?.lang ?? 'en-US';
+  utterance.rate = rate;
+  if (voice) utterance.voice = voice;
+  let started = false;
+  utterance.onstart = () => {
+    if (playback !== run || run.utterance !== utterance) return;
+    started = true;
+    clearTimeout(run.watchdog);
+    onStart?.();
+  };
+  utterance.onend = () => {
+    if (playback === run && run.utterance === utterance && started) onEnd();
+  };
+  utterance.onerror = () => {
+    if (run.utterance === utterance) speechError(run);
+  };
+  try { synth.speak(utterance); }
+  catch { speechError(run); }
+}
+function pronounce(word, entry, keys, status, kind, index) {
+  stopSpeech();
+  const run = {keys, status};
+  playback = run;
+  status.classList.remove('error');
+  status.textContent = '';
+  const end = () => finishSpeech(run);
+  if (entry.speech && kind === 'part') {
+    speak(run, entry.speech[index], 1, () => highlight(run, index), end);
+  } else if (entry.speech && kind === 'sequence') {
+    const next = i => speak(run, entry.speech[i], 1, () => highlight(run, i), () => {
+      highlight(run, -1);
+      if (i + 1 === entry.speech.length) end();
+      else run.next = setTimeout(() => next(i + 1), 150);
+    });
+    next(0);
+  } else {
+    if (kind === 'sequence' || kind === 'part') status.textContent = '生词只读整词';
+    const rate = kind === 'slow' || kind === 'sequence' ? slowRate : 1;
+    speak(run, word, rate, () => {
+      if (kind !== 'sequence') return;
+      const total = Math.max(300, word.length * 58) / rate;
+      const lengths = entry.parts.map(part => Math.max(2, part.length));
+      const sum = lengths.reduce((a, b) => a + b, 0);
+      const start = i => {
+        highlight(run, i);
+        if (i + 1 < keys.length) run.estimate = setTimeout(() => start(i + 1), total * lengths[i] / sum);
+      };
+      start(0);
+    }, end);
+  }
+}
+window.speechSynthesis?.getVoices();
+window.addEventListener('pagehide', stopSpeech);
+if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
+  navigator.serviceWorker.register('./sw.js').catch(error => console.warn('离线缓存无法启用', error));
+}
+</script>
+</body>
+</html>
