@@ -719,7 +719,7 @@ function lookup(word) {
   };
 }
 
-function inferReason({trace, lower, entry}) {
+function inferReason({trace, lower, entry}, includeStress = true) {
   const {flags, cuts, nuclei, stressRule} = trace;
   const lines = flags.map(({kind, text, why, at}) => {
     if (kind === 'y-ignored') return (at ? 'y 夹在元音之间' : '词首 y 后接元音') + '，不当元音';
@@ -746,6 +746,7 @@ function inferReason({trace, lower, entry}) {
     if (how === 'fallback') lines.push(cluster + ' 不能作开头，在 ' + right[0] + ' 前切');
     if (how === 'first-cut-exception') lines.push('第一刀例外，' + cluster + ' 留在首节');
   }
+  if (!includeStress) return lines.join('；');
   if (stressRule === 'default') lines.push('没有匹配的词尾规则，默认标第 1 个音节，可能不准');
   else {
     const tail = lower.match(/(?:tion|sion|cian|ic|ity|ious|eous|ee|eer|ese|ette)$/)[0];
@@ -761,7 +762,8 @@ function cardReason({components, parts, ipa}) {
   if (components.length === 1) return ipa ? '切分取自内置词表（CMUdict 发音推算）：' + parts.join(' · ') : inferReason(first) + ' · ' + accuracy;
   const inherited = '重音沿用第一个子词 ' + first.lower;
   if (ipa) return (components.length === 2 ? '两侧都是词典词，' : '') + '各按词典切分：' + parts.join(' · ') + '；' + inherited;
-  const reasons = components.map(part => part.lower + (part.fromDictionary ? ' 取自内置词表' : '：' + inferReason(part)));
+  const reasons = components.map((part, index) =>
+    part.lower + (part.fromDictionary ? ' 取自内置词表' : '：' + inferReason(part, index === 0)));
   return reasons.join('；') + '；' + inherited + ' · ' + accuracy;
 }
 
