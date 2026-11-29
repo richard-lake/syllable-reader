@@ -787,14 +787,7 @@ function renderCard(word) {
   const syllables = element('div', 'syllables');
   const status = element('p', 'speech-status');
   status.setAttribute('role', 'status');
-  let offset = 0;
-  const spelling = word.toLowerCase().replaceAll('’', "'");
   const keys = entry.parts.map((part, index) => {
-    const start = spelling.indexOf(part, offset);
-    if (start >= 0) {
-      offset = start + part.length;
-      part = word.slice(start, offset);
-    }
     const strong = index === entry.stress && entry.parts.length > 1;
     const item = element('span', 'syllable-unit');
     const key = button((strong ? 'ˈ' : '') + part, strong ? 'syllable stressed' : 'syllable',
