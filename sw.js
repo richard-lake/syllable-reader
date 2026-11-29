@@ -1,7 +1,7 @@
 'use strict';
 const prefix = 'syllable-reader-static-';
 // Bump the cache version with each release that changes a cached file.
-const cacheName = prefix + 'v2';
+const cacheName = prefix + 'v3';
 const scope = self.registration.scope;
 const scopeWithoutSlash = scope.replace(/\/$/, '');
 const assets = ['index.html', 'manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']

@@ -68,8 +68,9 @@ main {
   padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
     max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
+main > header { position: sticky; top: 0; z-index: 1; background: var(--page); }
 header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-h1 { font-size: 1.2rem; line-height: 1.25; margin: 0; letter-spacing: .025em; }
+h1 { flex: 1; white-space: nowrap; font-size: clamp(18px, 5vw, 1.2rem); line-height: 1.25; margin: 0; letter-spacing: .025em; }
 button, textarea { font: inherit; color: inherit; }
 button {
   min-width: 44px;
@@ -85,7 +86,11 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 button[aria-pressed=true], .primary { background: var(--accent); border-color: var(--accent); color: var(--button-ink); }
 .modes, .levels, .speech-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; }
 .modes { margin-bottom: 14px; }
-#theme { white-space: nowrap; font-size: .875rem; }
+header button { font-size: .875rem; white-space: nowrap; }
+#rules pre { background: var(--wash); white-space: pre-wrap; }
+#rules table { border-collapse: collapse; }
+#rules :is(th, td) { padding: 5px; border: 1px solid var(--line); }
+#rules a { color: var(--accent); }
 label { display: block; margin-bottom: 4px; font-weight: 600; }
 textarea {
   display: block;
@@ -135,10 +140,11 @@ textarea::placeholder { color: var(--muted); opacity: 1; }
 .stressed { font-size: 1.58rem; font-weight: 800; color: var(--accent); }
 .inferred .stressed { font-size: 1.4rem; font-weight: 650; color: var(--inferred); }
 .syllable.speaking { background: var(--highlight); border-color: var(--accent); }
-.stress, .ipa, .estimate, .speech-status { margin: 0; }
-.ipa, .estimate, .speech-status { color: var(--muted); overflow-wrap: anywhere; }
-.estimate, .speech-status { font-size: .9375rem; }
+.stress, .ipa, .reason, .speech-status { margin: 0; }
+.ipa, .reason, .speech-status { color: var(--muted); overflow-wrap: anywhere; }
+.reason, .speech-status { font-size: .9375rem; }
 .ipa { margin-top: 2px; }
+.reason { white-space: normal; }
 .speech-actions { margin-top: 10px; }
 .speech-actions button { padding-inline: 2px; }
 .speech-status { margin-top: 6px; }
@@ -159,7 +165,8 @@ if (location.protocol === 'http:' || location.protocol === 'https:') {
 </head>
 <body>
 <main>
-  <header><h1>英文音节读音器</h1><button id="theme" type="button" aria-label="切换深色模式" aria-pressed="false">深色</button></header>
+  <header><h1>英文音节读音器</h1><button id="rules-open" type="button" aria-haspopup="true" aria-controls="rules">规则</button><button id="theme" type="button" aria-label="切换深色模式" aria-pressed="false">深色</button></header>
+  <div id="app">
   <nav class="modes" aria-label="模式">
     <button type="button" data-mode="split" aria-pressed="true" aria-controls="split">拆词</button>
     <button type="button" data-mode="random" aria-pressed="false" aria-controls="random">随机</button>
@@ -183,6 +190,38 @@ if (location.protocol === 'http:' || location.protocol === 'https:') {
     </div>
     <button class="primary" id="next" type="button">下一个</button>
     <div class="results" id="random-results" aria-live="polite"></div>
+  </section>
+  </div>
+  <section id="rules" hidden aria-labelledby="rules-title">
+    <header><h2 id="rules-title">拆词与重音规则</h2><button id="rules-close">返回</button></header>
+    <h3>先查词表</h3>
+    <p>转小写、统一撇号和空白后查整词。未命中按空格或连字符（- ‐ ‑）拆分查表或推断。重音取首词，全命中才显示音标。</p>
+    <h3>生词拆音节</h3>
+    <ol>
+      <li>候选元音 a/e/i/o/u/y。y 后接 a/e/i/o/u，且位于词首或紧跟元音（y 除外）时排除。qu 后接 a/e/i/o/u 时排除 u。</li>
+      <li>固定词尾。-tion、-sion、-cian、-ture、-ble、-cle、-dle、-fle、-gle、-kle、-ple、-tle、-ing、-ed。前段须有元音。-ed 须跟 d/t。-ing 跟元音时不切，除非前段仅为非元音串加一个元音。</li>
+      <li>未切固定词尾时，e/es/ed 紧跟非元音且再往前有元音，则排除 e。</li>
+      <li>连续元音成组。组间按名单取最长辅音尾串归后节。无匹配在后组前切，至多一组不细切。</li>
+      <li>首刀例外。词尾 -ity、-ical、-ify、-itive、-ition，主体至少三组、词首为非元音串加 a/o/u/i 时，前两组间的单字符归首节。</li>
+      <li>按切点取原拼写并接回词尾。</li>
+    </ol>
+    <pre>单字母  b c d f g h j k l m n p q r s t v w x y z
+组合    bl br ch cl cr dr dw fl fr gl gr kl kr ph pl pr qu
+        sc scr sh shr sk sl sm sn sp spl spr st str sw
+        th thr tr tw wh wr</pre>
+    <h3>生词主重音</h3>
+    <table>
+      <tr><th>拼写结尾</th><th>主重音</th></tr>
+      <tr><td>-tion、-sion、-cian、-ic、-ious、-eous</td><td>倒数第 2 个音节</td></tr>
+      <tr><td>-ity</td><td>倒数第 3 个音节</td></tr>
+      <tr><td>-ee、-eer、-ese、-ette</td><td>最后一个音节</td></tr>
+      <tr><td>其他</td><td>第 1 个音节</td></tr>
+    </table>
+    <p>音节不足标第 1 节。一节显示「单音节词」。</p>
+    <h3>hypothesis 与 72%</h3>
+    <p>hypothesis → hy · po · the · sis。-sis 无规则，默认重读第 1 节。剑桥英美读音重读第 2 节。</p>
+    <p>200 个样本中，144 个（约 72%）的音节数和切点与 CMUdict 推算一致，未计重音。</p>
+    <p><a href="https://dictionary.cambridge.org/pronunciation/english/hypothesis" target="_blank" rel="noopener">剑桥 hypothesis 发音</a> <a href="https://richard-lake.github.io/syllable-reader/" target="_blank" rel="noopener">线上读音器</a></p>
   </section>
 </main>
 <script>
@@ -538,49 +577,77 @@ const onsetPattern = /^(?:[bcdfghjklmnpqrstvwxyz]|bl|br|ch|cl|cr|dr|dw|fl|fr|gl|
 const fixedSuffix = /(?:tion|sion|cian|ture|[bcdfgkpt]le|ing|ed)$/;
 const vowelPattern = /[aeiouy]+/g;
 function infer(word) {
+  const trace = {flags: [], cuts: [], stressRule: 'default'};
   const lower = word.toLowerCase();
-  const silentY = lower.replace(/(^|[aeiou])y(?=[aeiou])/g, '$1_');
-  let spelling = silentY.replace(/qu(?=[aeiou])/g, 'q_');
+  const silentY = lower.replace(/(^|[aeiou])y(?=[aeiou])/g, (match, lead, at) => {
+    trace.flags.push({kind: 'y-ignored', at: at + lead.length});
+    return lead + '_';
+  });
+  let spelling = silentY.replace(/qu(?=[aeiou])/g, (match, at) => {
+    trace.flags.push({kind: 'u-ignored', at: at + 1});
+    return 'q_';
+  });
   const suffix = spelling.match(fixedSuffix);
   let fixedCut = suffix?.index ?? spelling.length;
   if (!suffix || !/[aeiouy]/.test(spelling.slice(0, fixedCut)) ||
       (suffix[0] === 'ed' && !/[dt]$/.test(spelling.slice(0, fixedCut))) ||
       (suffix[0] === 'ing' && /[aeiouy]$/.test(spelling.slice(0, fixedCut)) && !/^[^aeiouy]+[aeiouy]$/.test(spelling.slice(0, fixedCut)))) {
+    if (suffix) {
+      const why = !/[aeiouy]/.test(spelling.slice(0, fixedCut)) ? '前面没有元音'
+        : suffix[0] === 'ed' ? '前面不是 t/d' : '前面是元音';
+      trace.flags.push({kind: 'suffix-rejected', text: suffix[0], why});
+    }
     fixedCut = spelling.length;
+  } else {
+    trace.flags.push({kind: 'suffix', text: suffix[0]});
   }
   spelling = spelling.slice(0, fixedCut);
   if (fixedCut === lower.length && /[aeiouy].*[^aeiouy]e(?:s|d)?$/.test(spelling)) {
     spelling = spelling.replace(/e(?=[sd]?$)/, '_');
+    trace.flags.push({kind: 'silent-e'});
   }
   const nuclei = [...spelling.matchAll(vowelPattern)];
+  trace.nuclei = nuclei.map(({0: text, index}) => ({text, index}));
   const cuts = [];
   for (let i = 1; i < nuclei.length; i++) {
     const end = nuclei[i - 1].index + nuclei[i - 1][0].length;
     const next = nuclei[i].index;
     const cluster = lower.slice(end, next);
     let cut = next;
+    let how = 'fallback';
     for (let start = 0; start < cluster.length; start++) {
       if (onsetPattern.test(cluster.slice(start))) {
         cut = end + start;
+        how = start ? 'onset-remain' : cluster.length === 1 ? 'single' : 'onset';
         break;
       }
     }
     if (cluster.length === 1 && nuclei[i - 1][0].length === 1 && i === 1 &&
         /^[^aeiouy]+[aeiou]$/.test(lower.slice(0, end)) &&
         /^[aoui]$/.test(nuclei[i - 1][0]) && nuclei.length > 2 &&
-        /(?:ity|ical|ify|itive|ition)$/.test(lower)) cut = next;
+        /(?:ity|ical|ify|itive|ition)$/.test(lower)) {
+      cut = next;
+      how = 'first-cut-exception';
+    }
     cuts.push(cut);
+    trace.cuts.push({left: nuclei[i - 1][0], right: nuclei[i][0], cluster,
+      onset: lower.slice(cut, next), remain: lower.slice(end, cut), how});
   }
-  if (fixedCut < lower.length) cuts.push(fixedCut);
+  if (fixedCut < lower.length) {
+    cuts.push(fixedCut);
+    trace.cuts.push({how: 'suffix', text: suffix[0]});
+  }
   const starts = [0, ...cuts];
   const parts = starts.map((start, i) => word.slice(start, cuts[i]));
   let stress = 0;
   if (/(?:tion|sion|cian|ic|ity|ious|eous)$/.test(lower)) {
     stress = Math.max(0, parts.length - (/ity$/.test(lower) ? 3 : 2));
+    trace.stressRule = /ity$/.test(lower) ? 'suffix:-ity' : 'suffix:-tion';
   } else if (/(?:ee|eer|ese|ette)$/.test(lower)) {
     stress = parts.length - 1;
+    trace.stressRule = 'suffix:-ee';
   }
-  return {parts, stress};
+  return {parts, stress, trace};
 }
 
 const byId = id => document.getElementById(id);
@@ -611,19 +678,91 @@ if (systemTheme.addEventListener) systemTheme.addEventListener('change', updateT
 else systemTheme.addListener(updateTheme);
 updateTheme();
 
+const rules = byId('rules');
+const app = byId('app');
+let rulesScroll;
+byId('rules-open').addEventListener('click', () => {
+  if (!rules.hidden) return;
+  rulesScroll = scrollY;
+  stopSpeech();
+  app.hidden = true;
+  rules.hidden = false;
+  scrollTo(0, 0);
+  byId('rules-close').focus({preventScroll: true});
+});
+byId('rules-close').addEventListener('click', () => {
+  rules.hidden = true;
+  app.hidden = false;
+  byId('rules-open').focus({preventScroll: true});
+  requestAnimationFrame(() => rules.hidden && scrollTo(0, rulesScroll));
+});
+
 function lookup(word) {
   const normalized = word.toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ');
-  const entry = dictionary.get(normalized);
-  if (entry) return entry;
-  const components = normalized.split(/[ \-\u2010\u2011]+/).map(part => dictionary.get(part) ?? infer(part));
-  if (components.length === 1) return components[0];
-  const known = components.every(part => part.ipa);
+  const whole = dictionary.has(normalized);
+  const separator = /[\s\-\u2010\u2011]+/;
+  const texts = whole ? [word] : word.split(separator);
+  const components = (whole ? [normalized] : normalized.split(separator)).map((lower, i) => {
+    const known = dictionary.get(lower);
+    const entry = known ?? infer(lower);
+    return {text: texts[i], lower, fromDictionary: !!known, entry, trace: entry.trace};
+  });
+  const entries = components.map(({entry}) => entry);
+  if (entries.length === 1) return {...entries[0], components};
+  const known = entries.every(entry => entry.ipa);
   return {
-    parts: components.flatMap(part => part.parts),
-    stress: components[0].stress,
-    ipa: known ? components.map(part => part.ipa).join(' ') : undefined,
-    speech: known ? components.flatMap(part => part.speech) : undefined
+    parts: entries.flatMap(part => part.parts),
+    stress: entries[0].stress,
+    ipa: known ? entries.map(part => part.ipa).join(' ') : undefined,
+    speech: known ? entries.flatMap(part => part.speech) : undefined,
+    components
   };
+}
+
+function inferReason({trace, lower, entry}) {
+  const {flags, cuts, nuclei, stressRule} = trace;
+  const lines = flags.map(({kind, text, why, at}) => {
+    if (kind === 'y-ignored') return (at ? 'y 夹在元音之间' : '词首 y 后接元音') + '，不当元音';
+    if (kind === 'u-ignored') return 'qu 的 u 不算元音';
+    if (kind === 'silent-e') return '词尾 e 不发音，不参与分组';
+    if (kind === 'suffix-rejected') return '-' + text + ' ' + why + '，不单独切';
+    return text === 'ed' ? '-ed 前面是 ' + lower.at(-3) + '，单独成节' : '-' + text + ' 是固定词尾，单独成节';
+  });
+  if (nuclei.some(({text}) => text.includes('y'))) lines.push('y 当元音');
+  if (!nuclei.length) lines.push('没有元音字母，不拆分');
+  else if (!cuts.length) lines.push('只有一个元音组（' + nuclei[0].text + '），不再切分');
+  const group = [];
+  for (const {how, cluster, right, onset, remain} of [...cuts, {}]) {
+    if (how === 'single' || how === 'onset') {
+      group.push(cluster);
+      continue;
+    }
+    if (group.length) {
+      const ending = group.length > 1 ? ' 各' : group[0].length > 1 ? ' 可作音节开头，' : ' ';
+      lines.push(group.join('、') + ending + '归后一音节');
+      group.length = 0;
+    }
+    if (how === 'onset-remain') lines.push(cluster + ' 中 ' + remain + ' 留在前、' + onset + ' 归后一音节');
+    if (how === 'fallback') lines.push(cluster + ' 不能作开头，在 ' + right[0] + ' 前切');
+    if (how === 'first-cut-exception') lines.push('第一刀例外，' + cluster + ' 留在首节');
+  }
+  if (stressRule === 'default') lines.push('没有匹配的词尾规则，默认标第 1 个音节，可能不准');
+  else {
+    const tail = lower.match(/(?:tion|sion|cian|ic|ity|ious|eous|ee|eer|ese|ette)$/)[0];
+    const rank = stressRule === 'suffix:-ity' ? 3 : stressRule === 'suffix:-tion' ? 2 : 0;
+    const position = entry.parts.length < rank ? '音节数不足，标第 1 个音节'
+      : rank ? '标倒数第 ' + rank + ' 个音节' : '标最后一个音节';
+    lines.push('按 -' + tail + ' 规则，' + position);
+  }
+  return lines.join('；');
+}
+function cardReason({components, parts, ipa}) {
+  const [first] = components;
+  if (components.length === 1) return ipa ? '切分取自内置词表（CMUdict 发音推算）：' + parts.join(' · ') : inferReason(first) + ' · ' + accuracy;
+  const inherited = '重音沿用第一个子词 ' + first.lower;
+  if (ipa) return (components.length === 2 ? '两侧都是词典词，' : '') + '各按词典切分：' + parts.join(' · ') + '；' + inherited;
+  const reasons = components.map(part => part.lower + (part.fromDictionary ? ' 取自内置词表' : '：' + inferReason(part)));
+  return reasons.join('；') + '；' + inherited + ' · ' + accuracy;
 }
 
 function element(tag, className, value) {
@@ -648,7 +787,14 @@ function renderCard(word) {
   const syllables = element('div', 'syllables');
   const status = element('p', 'speech-status');
   status.setAttribute('role', 'status');
+  let offset = 0;
+  const spelling = word.toLowerCase().replaceAll('’', "'");
   const keys = entry.parts.map((part, index) => {
+    const start = spelling.indexOf(part, offset);
+    if (start >= 0) {
+      offset = start + part.length;
+      part = word.slice(start, offset);
+    }
     const strong = index === entry.stress && entry.parts.length > 1;
     const item = element('span', 'syllable-unit');
     const key = button((strong ? 'ˈ' : '') + part, strong ? 'syllable stressed' : 'syllable',
@@ -665,7 +811,7 @@ function renderCard(word) {
   const stress = entry.parts.length === 1 ? '单音节词' : '重音在第 ' + (entry.stress + 1) + ' 个音节';
   card.append(top, title, syllables, element('p', 'stress', stress));
   if (entry.ipa) card.append(element('p', 'ipa', '/' + entry.ipa + '/'));
-  else card.append(element('p', 'estimate', '按规则推断，重音可能不准 · ' + accuracy));
+  card.append(element('p', 'reason', cardReason(entry)));
   const actions = element('div', 'speech-actions');
   for (const [kind, label] of [['whole', '整词'], ['slow', '慢速'], ['sequence', '逐音节']]) {
     actions.append(button(label, null, () => pronounce(word, entry, keys, status, kind)));
